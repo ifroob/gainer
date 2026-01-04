@@ -23,7 +23,10 @@ interface WeightEntry {
   notes?: string;
 }
 
+type UnitSystem = 'metric' | 'imperial';
+
 export default function Tracker() {
+  const [unitSystem, setUnitSystem] = useState<UnitSystem>('metric');
   const [weight, setWeight] = useState('');
   const [entries, setEntries] = useState<WeightEntry[]>([]);
   const [showReminder, setShowReminder] = useState(false);
@@ -31,9 +34,45 @@ export default function Tracker() {
   useFocusEffect(
     useCallback(() => {
       loadEntries();
+      loadUnitPreference();
       checkMorningReminder();
     }, [])
   );
+
+  const loadUnitPreference = async () => {
+    try {
+      const stored = await AsyncStorage.getItem('unitSystem');
+      if (stored) {
+        setUnitSystem(stored as UnitSystem);
+      }
+    } catch (error) {
+      console.error('Error loading unit preference:', error);
+    }
+  };
+
+  const toggleUnitSystem = async () => {
+    const newSystem = unitSystem === 'metric' ? 'imperial' : 'metric';
+    setUnitSystem(newSystem);
+    try {
+      await AsyncStorage.setItem('unitSystem', newSystem);
+    } catch (error) {
+      console.error('Error saving unit system:', error);
+    }
+  };
+
+  const convertWeight = (weightKg: number, toUnit: UnitSystem): number => {
+    if (toUnit === 'imperial') {
+      return weightKg * 2.20462; // kg to lbs
+    }
+    return weightKg;
+  };
+
+  const convertWeightToKg = (weight: number, fromUnit: UnitSystem): number => {
+    if (fromUnit === 'imperial') {
+      return weight / 2.20462; // lbs to kg
+    }
+    return weight;
+  };
 
   const loadEntries = async () => {
     try {
@@ -72,9 +111,13 @@ export default function Tracker() {
       return;
     }
 
+    // Store weight always in kg (convert if needed)
+    const weightValue = parseFloat(weight);
+    const weightKg = convertWeightToKg(weightValue, unitSystem);
+
     const newEntry: WeightEntry = {
       id: Date.now().toString(),
-      weight: parseFloat(weight),
+      weight: weightKg,
       date: new Date().toISOString(),
     };
 
@@ -122,21 +165,24 @@ export default function Tracker() {
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
       .slice(-30);
 
-    return recentEntries.map(entry => ({
-      value: entry.weight,
-      label: format(parseISO(entry.date), 'MM/dd'),
-      dataPointText: entry.weight.toFixed(1),
-    }));
+    return recentEntries.map(entry => {
+      const displayWeight = convertWeight(entry.weight, unitSystem);
+      return {
+        value: displayWeight,
+        label: format(parseISO(entry.date), 'MM/dd'),
+        dataPointText: displayWeight.toFixed(1),
+      };
+    });
   };
 
   const getWeightStats = () => {
     if (entries.length === 0) return null;
 
     const weights = entries.map(e => e.weight);
-    const currentWeight = weights[0];
-    const minWeight = Math.min(...weights);
-    const maxWeight = Math.max(...weights);
-    const avgWeight = weights.reduce((a, b) => a + b, 0) / weights.length;
+    const currentWeight = convertWeight(weights[0], unitSystem);
+    const minWeight = convertWeight(Math.min(...weights), unitSystem);
+    const maxWeight = convertWeight(Math.max(...weights), unitSystem);
+    const avgWeight = convertWeight(weights.reduce((a, b) => a + b, 0) / weights.length, unitSystem);
 
     let trend = 'stable';
     if (entries.length >= 2) {
@@ -158,6 +204,7 @@ export default function Tracker() {
 
   const stats = getWeightStats();
   const chartData = getChartData();
+  const unitLabel = unitSystem === 'metric' ? 'kg' : 'lbs';
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -166,8 +213,18 @@ export default function Tracker() {
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.header}>
-          <Text style={styles.title}>Weight Tracker</Text>
-          <Text style={styles.subtitle}>Log your daily weight</Text>
+          <View>
+            <Text style={styles.title}>Weight Tracker</Text>
+            <Text style={styles.subtitle}>Track your progress</Text>
+          </View>
+          <TouchableOpacity 
+            style={styles.unitToggle}
+            onPress={toggleUnitSystem}
+          >
+            <Text style={styles.unitToggleText}>
+              {unitSystem === 'metric' ? '🌍 Metric' : '🇺🇸 Imperial'}
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* Morning Reminder */}
@@ -185,14 +242,14 @@ export default function Tracker() {
 
         {/* Add Weight Form */}
         <View style={styles.inputCard}>
-          <Text style={styles.inputLabel}>Today's Weight (kg)</Text>
+          <Text style={styles.inputLabel}>Today's Weight ({unitLabel})</Text>
           <View style={styles.inputRow}>
             <TextInput
               style={styles.input}
               value={weight}
               onChangeText={setWeight}
               keyboardType="decimal-pad"
-              placeholder="Enter weight"
+              placeholder={unitSystem === 'metric' ? 'e.g., 70.5' : 'e.g., 155.4'}
               placeholderTextColor="#666"
             />
             <TouchableOpacity style={styles.addButton} onPress={addEntry}>
@@ -206,11 +263,11 @@ export default function Tracker() {
           <View style={styles.statsContainer}>
             <View style={styles.statCard}>
               <Text style={styles.statLabel}>Current</Text>
-              <Text style={styles.statValue}>{stats.current.toFixed(1)} kg</Text>
+              <Text style={styles.statValue}>{stats.current.toFixed(1)} {unitLabel}</Text>
             </View>
             <View style={styles.statCard}>
               <Text style={styles.statLabel}>Average</Text>
-              <Text style={styles.statValue}>{stats.average.toFixed(1)} kg</Text>
+              <Text style={styles.statValue}>{stats.average.toFixed(1)} {unitLabel}</Text>
             </View>
             <View style={styles.statCard}>
               <Text style={styles.statLabel}>Trend</Text>
@@ -278,7 +335,9 @@ export default function Tracker() {
             entries.map((entry) => (
               <View key={entry.id} style={styles.historyItem}>
                 <View style={styles.historyLeft}>
-                  <Text style={styles.historyWeight}>{entry.weight.toFixed(1)} kg</Text>
+                  <Text style={styles.historyWeight}>
+                    {convertWeight(entry.weight, unitSystem).toFixed(1)} {unitLabel}
+                  </Text>
                   <Text style={styles.historyDate}>
                     {format(parseISO(entry.date), 'MMM dd, yyyy')}
                   </Text>
@@ -314,7 +373,10 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   header: {
-    marginBottom: 16,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
   },
   title: {
     fontSize: 32,
@@ -323,8 +385,21 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: 14,
+    color: '#888',
+  },
+  unitToggle: {
+    backgroundColor: '#1a1a1a',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#4CAF50',
+  },
+  unitToggleText: {
+    fontSize: 14,
     color: '#4CAF50',
+    fontWeight: '600',
   },
   reminderCard: {
     backgroundColor: '#2a2410',

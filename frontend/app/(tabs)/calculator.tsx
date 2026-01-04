@@ -19,31 +19,36 @@ const ACTIVITY_LEVELS = [
     label: 'Sedentary',
     description: 'Little/no exercise',
     value: 1.2,
-    icon: 'bed-outline'
+    icon: 'bed-outline',
+    explanation: 'Minimal physical activity beyond basic living activities. Your body primarily expends energy on basal metabolic functions (breathing, circulation, cell production). Only 20% additional calories are burned beyond BMR due to occasional walking and daily tasks.'
   },
   { 
     label: 'Light',
     description: '1-3 days/week',
     value: 1.375,
-    icon: 'walk-outline'
+    icon: 'walk-outline',
+    explanation: 'Light exercise or sports 1-3 days/week. Your body burns approximately 37.5% more than BMR. This accounts for increased heart rate during workouts, muscle recovery processes, and elevated metabolism for 24-48 hours post-exercise (EPOC effect).'
   },
   { 
     label: 'Moderate',
     description: '3-5 days/week',
     value: 1.55,
-    icon: 'bicycle-outline'
+    icon: 'bicycle-outline',
+    explanation: 'Moderate exercise 3-5 days/week. Energy expenditure increases 55% above BMR. Regular training causes sustained metabolic elevation, increased muscle protein synthesis, glycogen restoration, and enhanced cardiovascular efficiency requiring more caloric fuel.'
   },
   { 
     label: 'Very Active',
     description: '6-7 days/week',
     value: 1.725,
-    icon: 'fitness-outline'
+    icon: 'fitness-outline',
+    explanation: 'Hard exercise 6-7 days/week. Burns 72.5% more than BMR. Frequent training triggers continuous muscle repair, elevated resting metabolism, increased mitochondrial density, and significant energy demands for recovery and adaptation.'
   },
   { 
     label: 'Extra Active',
     description: 'Athlete/physical job',
     value: 1.9,
-    icon: 'barbell-outline'
+    icon: 'barbell-outline',
+    explanation: 'Very hard exercise daily or physical job. Burns 90% more than BMR. Elite training or labor-intensive work requires massive energy for muscle recovery, immune system support, hormonal balance, thermoregulation, and constant tissue repair/adaptation.'
   },
 ];
 
@@ -150,6 +155,7 @@ export default function Calculator() {
     const tdee = bmr * activityLevel;
     const extraCals = parseFloat(extraCalories) || 0;
     const maintain = Math.round(tdee + extraCals);
+    const leanBulk = Math.round(tdee + extraCals + 200);
     const bulk = Math.round(tdee + extraCals + 350);
     const cut = Math.round(tdee + extraCals - 400);
 
@@ -158,6 +164,7 @@ export default function Calculator() {
       tdee: Math.round(tdee),
       extraCalories: extraCals,
       maintain,
+      leanBulk,
       bulk,
       cut,
       activityFactor: activityLevel,
@@ -406,6 +413,9 @@ export default function Calculator() {
                 <Ionicons name="fitness-outline" size={18} color="#4CAF50" />
                 <Text style={styles.label}>Activity Level</Text>
               </View>
+              <Text style={styles.fieldDescription}>
+                Activity multipliers account for additional energy expenditure beyond resting metabolism
+              </Text>
               {ACTIVITY_LEVELS.map((level) => (
                 <TouchableOpacity
                   key={level.label}
@@ -433,6 +443,11 @@ export default function Calculator() {
                       <Text style={styles.activityButtonDescription}>
                         {level.description}
                       </Text>
+                      {activityLevel === level.value && (
+                        <Text style={styles.activityExplanation}>
+                          {level.explanation}
+                        </Text>
+                      )}
                     </View>
                     <Text style={styles.activityMultiplier}>×{level.value}</Text>
                   </View>
@@ -521,12 +536,27 @@ export default function Calculator() {
                   <Text style={styles.goalUnit}>cal/day</Text>
                 </TouchableOpacity>
 
+                <TouchableOpacity style={[styles.goalCard, styles.leanBulkCard]}>
+                  <View style={styles.goalHeader}>
+                    <Ionicons name="trending-up-outline" size={28} color="#9b59b6" />
+                    <View style={styles.goalTextContainer}>
+                      <Text style={styles.goalLabel}>Lean Bulk</Text>
+                      <Text style={styles.goalDescription}>Build muscle with minimal fat</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.goalValue}>{results.leanBulk}</Text>
+                  <Text style={styles.goalUnit}>cal/day</Text>
+                  <View style={styles.goalBadge}>
+                    <Text style={styles.goalBadgeText}>+200 cal surplus</Text>
+                  </View>
+                </TouchableOpacity>
+
                 <TouchableOpacity style={[styles.goalCard, styles.bulkCard]}>
                   <View style={styles.goalHeader}>
                     <Ionicons name="arrow-up-circle-outline" size={28} color="#4CAF50" />
                     <View style={styles.goalTextContainer}>
                       <Text style={styles.goalLabel}>Bulk (Gain)</Text>
-                      <Text style={styles.goalDescription}>Build muscle mass</Text>
+                      <Text style={styles.goalDescription}>Build muscle mass faster</Text>
                     </View>
                   </View>
                   <Text style={styles.goalValue}>{results.bulk}</Text>
@@ -772,6 +802,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#666',
   },
+  activityExplanation: {
+    fontSize: 11,
+    color: '#4CAF50',
+    marginTop: 8,
+    lineHeight: 16,
+    fontStyle: 'italic',
+  },
   activityButtonTextActive: {
     color: '#fff',
   },
@@ -919,6 +956,10 @@ const styles = StyleSheet.create({
   maintainCard: {
     backgroundColor: '#1a2230',
     borderColor: '#3498db',
+  },
+  leanBulkCard: {
+    backgroundColor: '#2a1a2a',
+    borderColor: '#9b59b6',
   },
   bulkCard: {
     backgroundColor: '#1a2a1a',

@@ -22,6 +22,7 @@ interface UserProfile {
     bmr: number;
     tdee: number;
     maintain: number;
+    leanBulk: number;
     bulk: number;
     cut: number;
   };
@@ -30,7 +31,7 @@ interface UserProfile {
 
 export default function Profile() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [selectedGoal, setSelectedGoal] = useState<'maintain' | 'bulk' | 'cut'>('maintain');
+  const [selectedGoal, setSelectedGoal] = useState<'maintain' | 'leanBulk' | 'bulk' | 'cut'>('maintain');
   const [entryCount, setEntryCount] = useState(0);
 
   useFocusEffect(
@@ -62,7 +63,7 @@ export default function Profile() {
     }
   };
 
-  const saveGoal = async (goal: 'maintain' | 'bulk' | 'cut') => {
+  const saveGoal = async (goal: 'maintain' | 'leanBulk' | 'bulk' | 'cut') => {
     setSelectedGoal(goal);
     try {
       await AsyncStorage.setItem('fitnessGoal', goal);
@@ -239,6 +240,39 @@ export default function Profile() {
               <TouchableOpacity
                 style={[
                   styles.goalOption,
+                  selectedGoal === 'leanBulk' && styles.goalOptionSelected,
+                ]}
+                onPress={() => saveGoal('leanBulk')}
+              >
+                <View style={styles.goalLeft}>
+                  <Ionicons
+                    name="trending-up"
+                    size={32}
+                    color={selectedGoal === 'leanBulk' ? '#9b59b6' : '#666'}
+                  />
+                  <View style={styles.goalText}>
+                    <Text
+                      style={[
+                        styles.goalTitle,
+                        selectedGoal === 'leanBulk' && styles.goalTitleSelected,
+                      ]}
+                    >
+                      Lean Bulk
+                    </Text>
+                    <Text style={styles.goalCalories}>
+                      {profile.results.leanBulk} cal/day
+                    </Text>
+                    <Text style={styles.goalSubtext}>+200 calories</Text>
+                  </View>
+                </View>
+                {selectedGoal === 'leanBulk' && (
+                  <Ionicons name="checkmark-circle" size={24} color="#9b59b6" />
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.goalOption,
                   selectedGoal === 'bulk' && styles.goalOptionSelected,
                 ]}
                 onPress={() => saveGoal('bulk')}
@@ -335,7 +369,10 @@ export default function Profile() {
             • Maintain: Eat at your TDEE to maintain current weight
           </Text>
           <Text style={styles.aboutText}>
-            • Bulk: Add 250-500 calories to gain weight gradually
+            • Lean Bulk: Add 150-250 calories to gain muscle with minimal fat
+          </Text>
+          <Text style={styles.aboutText}>
+            • Bulk: Add 250-500 calories to gain weight and muscle faster
           </Text>
           <Text style={styles.aboutText}>
             • Cut: Subtract 250-500 calories to lose weight safely
